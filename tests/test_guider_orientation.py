@@ -89,11 +89,17 @@ def test_orientation_table_contains_all_eight_guiders(capsys):
     assert set(table) == expected
     assert all("C05" in entry["amplifier_flip"] for entry in table.values())
 
-    orientation.print_orientation_table()
-    lines = capsys.readouterr().out.splitlines()
+    formatted = str(orientation)
+    assert capsys.readouterr().out == ""
+    assert not formatted.endswith("\n")
+    lines = formatted.splitlines()
     assert lines[0].split()[:3] == ["detector", "detId", "nQuarter"]
+    assert lines[1] == "-" * 72
     assert len(lines[2:]) == len(expected)
     assert {line.split()[0] for line in lines[2:]} == expected
+
+    print(orientation)
+    assert capsys.readouterr().out == formatted + "\n"
 
 
 @pytest.mark.parametrize(
