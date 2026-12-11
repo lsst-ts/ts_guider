@@ -303,20 +303,19 @@ class GuiderOrientation:
             }
         return table
 
-    def print_orientation_table(self) -> None:
-        """Print this camera's guide-sensor orientation table to stdout."""
+    def __str__(self) -> str:
+        """Return the formatted guide-sensor orientation table."""
         table = self.generate_orientation_table()
         header = "{:10s} {:>5s} {:>8s}   per-amp flip (flipX,flipY)".format(
             "detector", "detId", "nQuarter"
         )
-        print(header)
-        print("-" * 72)
+        lines = [header, "-" * 72]
         for detector_name, entry in table.items():
             amp_flips = ", ".join(
                 "{}:{}{}".format(name, int(flip_x), int(flip_y))
                 for name, (flip_x, flip_y) in entry["amplifier_flip"].items()
             )
-            print(
+            lines.append(
                 "{:10s} {:5d} {:8d}   {}".format(
                     detector_name,
                     entry["detector_id"],
@@ -324,3 +323,4 @@ class GuiderOrientation:
                     amp_flips,
                 )
             )
+        return "\n".join(lines)
