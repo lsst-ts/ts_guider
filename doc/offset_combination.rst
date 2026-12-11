@@ -317,15 +317,16 @@ The :ref:`sensor-tracking` API reference includes ``GuiderSequence``,
 ``CombinedOffset``, ``OffsetCombiner``, ``MultiSensorRunner``,
 ``build_sensor_amplifiers``, and ``run_offline``.
 ``GuiderOrientation`` selects its geometry when constructed.
-Its ``generate_orientation_table()`` method returns the guide-sensor geometry;
-``print_orientation_table()`` prints that table for inspection:
+Its ``generate_orientation_table()`` method returns the geometry as a dictionary.
+``str(orientation)`` returns the formatted table.
+Use ``print(orientation)`` to display it.
 
 .. code-block:: python
 
    from lsst.ts.guider.guider_orientation import GuiderOrientation
 
    orientation = GuiderOrientation()
-   orientation.print_orientation_table()
+   print(orientation)
 
 The camera helpers are documented below.
 
