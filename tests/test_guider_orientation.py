@@ -19,6 +19,8 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import builtins
+import runpy
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -130,12 +132,9 @@ def test_malformed_segment_is_rejected(segment):
 
 
 def test_geometry_selection_without_camera_package(monkeypatch):
-    missing = ModuleNotFoundError(name="lsst.obs")
-    importer = Mock(side_effect=missing)
-    monkeypatch.setattr(guider_orientation, "import_module", importer)
+    monkeypatch.setattr(guider_orientation, "LsstCam", None)
     assert GuiderOrientation().geometry_source == "local"
     assert GuiderOrientation(geometry_source="local").geometry_source == "local"
-    importer.assert_not_called()
     orientation = GuiderOrientation(geometry_source="auto")
     assert orientation.geometry_source == "local"
     assert orientation.amplifier_to_camera_offset(2, -1, "R00_SG0", "C05") == (1, -2)
@@ -148,31 +147,41 @@ def test_geometry_selection_without_camera_package(monkeypatch):
 
 def test_geometry_selection_with_camera_package(monkeypatch):
     model = Mock()
-    importer = Mock(return_value=SimpleNamespace(LsstCam=model))
-    monkeypatch.setattr(guider_orientation, "import_module", importer)
+    monkeypatch.setattr(guider_orientation, "LsstCam", model)
+    assert GuiderOrientation().geometry_source == "local"
+    camera = object()
+    assert GuiderOrientation(camera).camera is camera
+    model.getCamera.assert_not_called()
     for choice in ("auto", "lsst"):
         orientation = GuiderOrientation(geometry_source=choice)
         assert orientation.geometry_source == "lsst"
         assert orientation.camera is model.getCamera.return_value
-    importer.side_effect = ModuleNotFoundError(name="lsst.afw")
-    with pytest.raises(ModuleNotFoundError) as caught:
-        GuiderOrientation(geometry_source="auto")
-    assert caught.value is importer.side_effect
-    importer.side_effect = None
     model.getCamera.side_effect = RuntimeError("invalid camera")
     with pytest.raises(RuntimeError, match="invalid camera"):
         GuiderOrientation(geometry_source="auto")
 
 
+def test_missing_camera_dependency_propagates_at_import(monkeypatch):
+    original_import = builtins.__import__
+    missing = ModuleNotFoundError(name="lsst.afw")
+
+    def import_with_broken_camera(name, *args, **kwargs):
+        if name == "lsst.obs.lsst":
+            raise missing
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_with_broken_camera)
+    with pytest.raises(ModuleNotFoundError) as caught:
+        runpy.run_path(guider_orientation.__file__)
+    assert caught.value is missing
+
+
+@pytest.mark.skipif(
+    guider_orientation.LsstCam is None, reason="obs_lsst is unavailable"
+)
 def test_bundled_table_matches_installed_camera():
-    try:
-        from lsst.obs.lsst import LsstCam
-    except ModuleNotFoundError as error:
-        if error.name in ("lsst.obs", "lsst.obs.lsst"):
-            pytest.skip("obs_lsst is unavailable")
-        raise
     local = GuiderOrientation()
-    model = GuiderOrientation(LsstCam.getCamera())
+    model = GuiderOrientation(guider_orientation.LsstCam.getCamera())
     table = local.generate_orientation_table()
     assert len(table) == 8
     assert all(len(entry["amplifier_flip"]) == 16 for entry in table.values())

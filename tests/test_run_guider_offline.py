@@ -24,6 +24,7 @@ import sys
 import numpy as np
 import pytest
 from astropy.io import fits
+from lsst.ts.guider import guider_orientation
 from lsst.ts.guider.demo.run_guider_offline import run_guider_offline
 
 
@@ -145,7 +146,7 @@ def test_command_help_without_daq(monkeypatch, capsys):
 
 
 def test_command_auto_without_camera(guider_files, monkeypatch, capsys, caplog):
-    monkeypatch.setitem(sys.modules, "lsst.obs.lsst", None)
+    monkeypatch.setattr(guider_orientation, "LsstCam", None)
     paths, _ = guider_files
     with caplog.at_level("INFO"):
         assert (

@@ -28,9 +28,15 @@ __all__ = [
 ]
 
 import re
-from importlib import import_module
 
 import numpy as np
+
+try:
+    from lsst.obs.lsst import LsstCam
+except ModuleNotFoundError as error:
+    if error.name not in ("lsst.obs", "lsst.obs.lsst"):
+        raise
+    LsstCam = None
 
 GEOMETRY_SOURCES = ("local", "lsst", "auto")
 
@@ -128,20 +134,15 @@ class GuiderOrientation:
         if camera is not None and geometry_source == "local":
             raise ValueError("A supplied camera cannot be used with local geometry.")
         if camera is None and geometry_source != "local":
-            try:
-                obs_lsst = import_module("lsst.obs.lsst")
-            except ModuleNotFoundError as error:
-                if error.name not in ("lsst.obs", "lsst.obs.lsst"):
-                    raise
-                if geometry_source == "lsst":
-                    raise ModuleNotFoundError(
-                        "geometry_source='lsst' requires the obs_lsst camera package.",
-                        name=error.name,
-                    ) from error
-            else:
-                camera = obs_lsst.LsstCam.getCamera()
+            if LsstCam is not None:
+                camera = LsstCam.getCamera()
                 if camera is None:
                     raise RuntimeError("LsstCam.getCamera() returned no camera.")
+            elif geometry_source == "lsst":
+                raise ModuleNotFoundError(
+                    "geometry_source='lsst' requires the obs_lsst camera package.",
+                    name="lsst.obs.lsst",
+                )
         self.camera = camera
         self.geometry_source = "local" if camera is None else "lsst"
 
